@@ -1,0 +1,92 @@
+# dotenv-guard
+
+[![CI](https://github.com/how0713/dotenv-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/how0713/dotenv-guard/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
+
+A lightweight Python CLI and pre-commit hook that validates `.env` files against `.env.example`, enforces inline type annotations, and catches accidentally committed secrets before they reach production.
+
+## Why dotenv-guard?
+
+- **Parity checks**: Catch missing keys, empty required values, and undocumented extra keys between `.env` and `.env.example`.
+- **Inline type rules**: Annotate expected types directly in `.env.example` comments (`# type: int`, `# type: bool`, `# type: url`, `# optional`).
+- **Secret leak protection**: Scan `.env.example` for real API keys, tokens, or high-entropy secrets—never printing raw secret values to logs.
+- **CI & pre-commit ready**: Clean terminal tables via `rich`, machine-readable `--json` output, and non-zero exit codes on errors.
+
+## Installation
+
+```bash
+pip install dotenv-guard
+```
+
+Or run directly with `uv`:
+
+```bash
+uvx dotenv-guard check
+```
+
+## Quick Start
+
+Given a `.env.example` file with optional inline annotations:
+
+```dotenv
+# type: url
+DATABASE_URL=postgres://user:pass@localhost:5432/app
+
+# type: int
+PORT=8000
+
+# type: bool
+DEBUG=false
+
+# optional
+SENTRY_DSN=
+```
+
+Run `dotenv-guard check` in your project root:
+
+```bash
+dotenv-guard check
+```
+
+### Common Options
+
+```bash
+# Custom file paths
+dotenv-guard check --env .env.local --example .env.example
+
+# Treat undocumented extra keys in .env as errors
+dotenv-guard check --strict
+
+# Only audit .env.example for leaked secrets (ideal for CI where .env is gitignored)
+dotenv-guard check --example-only
+
+# Output JSON for CI pipelines
+dotenv-guard check --json
+```
+
+## Pre-commit Integration
+
+Add this to your `.pre-commit-config.yaml` to prevent real secrets from being committed into `.env.example`:
+
+```yaml
+repos:
+  - repo: https://github.com/how0713/dotenv-guard
+    rev: v0.1.0
+    hooks:
+      - id: dotenv-guard
+```
+
+## Development
+
+```bash
+git clone https://github.com/how0713/dotenv-guard.git
+cd dotenv-guard
+uv sync
+uv run pytest
+uv run ruff check .
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).

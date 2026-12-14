@@ -1,0 +1,7 @@
+- id: dotenv-guard
+  name: dotenv-guard
+  description: Check .env.example for leaked secrets and validate .env parity
+  entry: dotenv-guard check --example-only
+  language: python
+  files: '(^|/)\.env\.example$'
+  pass_filenames: false

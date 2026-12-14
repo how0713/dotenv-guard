@@ -1,0 +1,103 @@
+"""Detect accidentally committed secrets in .env.example files."""
+
+from __future__ import annotations
+
+import math
+import re
+from collections import Counter
+from dataclasses import dataclass
+
+from dotenv_guard.parser import EnvRule
+
+_SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("OpenAI API key pattern", re.compile(r"^sk-(?:proj-)?[A-Za-z0-9_-]{20,}$")),
+    ("GitHub token pattern", re.compile(r"^(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}$")),
+    ("GitHub fine-grained PAT pattern", re.compile(r"^github_pat_[A-Za-z0-9_]{20,}$")),
+    ("AWS access key ID pattern", re.compile(r"^AKIA[0-9A-Z]{16}$")),
+    ("Slack token pattern", re.compile(r"^xox[baprs]-[A-Za-z0-9-]{10,}$")),
+    ("Google API key pattern", re.compile(r"^AIza[0-9A-Za-z_-]{35}$")),
+    ("Private key header", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+)
+
+_PLACEHOLDER_MARKERS = (
+    "example",
+    "placeholder",
+    "changeme",
+    "change_me",
+    "your_",
+    "your-",
+    "replace_me",
+    "dummy",
+    "sample",
+    "test_",
+    "localhost",
+    "127.0.0.1",
+    "xxxx",
+)
+
+_SENSITIVE_KEY_HINTS = ("SECRET", "TOKEN", "KEY", "PASSWORD", "PASSWD", "CREDENTIAL", "AUTH")
+
+
+@dataclass(frozen=True, slots=True)
+class SecretFinding:
+    """A suspected secret found in an example file (never stores raw secret values)."""
+
+    key: str
+    reason: str
+    line_number: int
+
+
+def _shannon_entropy(value: str) -> float:
+    if not value:
+        return 0.0
+    counts = Counter(value)
+    length = len(value)
+    return -sum((count / length) * math.log2(count / length) for count in counts.values())
+
+
+def _looks_like_placeholder(value: str) -> bool:
+    lowered = value.lower().strip()
+    if not lowered:
+        return True
+    if lowered.startswith("<") and lowered.endswith(">"):
+        return True
+    if lowered.startswith("${") and lowered.endswith("}"):
+        return True
+    return any(marker in lowered for marker in _PLACEHOLDER_MARKERS)
+
+
+def scan_example_secrets(rules: list[EnvRule]) -> list[SecretFinding]:
+    """Scan .env.example rules for values that look like real secrets."""
+    findings: list[SecretFinding] = []
+
+    for rule in rules:
+        value = (rule.default_value or "").strip()
+        if not value or _looks_like_placeholder(value):
+            continue
+
+        matched_reason: str | None = None
+        for reason, pattern in _SECRET_PATTERNS:
+            if pattern.search(value):
+                matched_reason = reason
+                break
+
+        if matched_reason is None:
+            is_sensitive_key = any(hint in rule.key.upper() for hint in _SENSITIVE_KEY_HINTS)
+            if (
+                is_sensitive_key
+                and len(value) >= 24
+                and "://" not in value
+                and _shannon_entropy(value) >= 4.0
+            ):
+                matched_reason = "High-entropy value in sensitive variable"
+
+        if matched_reason is not None:
+            findings.append(
+                SecretFinding(
+                    key=rule.key,
+                    reason=matched_reason,
+                    line_number=rule.line_number,
+                )
+            )
+
+    return findings

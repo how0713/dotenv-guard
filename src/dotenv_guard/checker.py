@@ -1,0 +1,173 @@
+"""Core validation logic for comparing .env against .env.example."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlparse
+
+from dotenv_guard.parser import EnvRule, parse_env, parse_example
+from dotenv_guard.secrets import scan_example_secrets
+
+Severity = Literal["error", "warning"]
+
+_TRUE_FALSE_VALUES = frozenset({"true", "false", "1", "0", "yes", "no", "on", "off"})
+
+
+@dataclass(frozen=True, slots=True)
+class Issue:
+    """Single validation issue reported by dotenv-guard."""
+
+    severity: Severity
+    code: str
+    key: str
+    message: str
+    source: str
+
+
+@dataclass(frozen=True, slots=True)
+class CheckResult:
+    """Aggregated result of a dotenv-guard check run."""
+
+    issues: list[Issue]
+    checked_keys: int
+    example_path: Path
+    env_path: Path | None
+
+    @property
+    def error_count(self) -> int:
+        return sum(1 for item in self.issues if item.severity == "error")
+
+    @property
+    def warning_count(self) -> int:
+        return sum(1 for item in self.issues if item.severity == "warning")
+
+    @property
+    def has_errors(self) -> bool:
+        return self.error_count > 0
+
+
+def _validate_type(value: str, expected_type: str) -> bool:
+    if expected_type == "str":
+        return True
+    if expected_type == "int":
+        try:
+            int(value)
+            return True
+        except ValueError:
+            return False
+    if expected_type == "float":
+        try:
+            float(value)
+            return True
+        except ValueError:
+            return False
+    if expected_type == "bool":
+        return value.strip().lower() in _TRUE_FALSE_VALUES
+    if expected_type == "url":
+        parsed = urlparse(value.strip())
+        return bool(parsed.scheme and parsed.netloc)
+    return True
+
+
+def _check_parity(
+    rules: list[EnvRule],
+    env_values: dict[str, str | None],
+    env_source: str,
+    strict: bool,
+) -> list[Issue]:
+    issues: list[Issue] = []
+    rule_keys = {rule.key for rule in rules}
+
+    for rule in rules:
+        if rule.key not in env_values:
+            if not rule.optional:
+                issues.append(
+                    Issue(
+                        severity="error",
+                        code="MISSING_KEY",
+                        key=rule.key,
+                        message="Key is defined in example file but missing from env file.",
+                        source=env_source,
+                    )
+                )
+            continue
+
+        raw_value = env_values[rule.key]
+        value = "" if raw_value is None else raw_value.strip()
+
+        if not value:
+            if not rule.optional:
+                issues.append(
+                    Issue(
+                        severity="error",
+                        code="EMPTY_VALUE",
+                        key=rule.key,
+                        message="Required key has an empty value.",
+                        source=env_source,
+                    )
+                )
+            continue
+
+        if rule.expected_type and not _validate_type(value, rule.expected_type):
+            issues.append(
+                Issue(
+                    severity="error",
+                    code="INVALID_TYPE",
+                    key=rule.key,
+                    message=f"Value does not match expected type '{rule.expected_type}'.",
+                    source=env_source,
+                )
+            )
+
+    for extra_key in env_values:
+        if extra_key not in rule_keys:
+            issues.append(
+                Issue(
+                    severity="error" if strict else "warning",
+                    code="EXTRA_KEY",
+                    key=extra_key,
+                    message="Key exists in env file but is not documented in example file.",
+                    source=env_source,
+                )
+            )
+
+    return issues
+
+
+def run_check(
+    example_path: Path,
+    env_path: Path | None = None,
+    *,
+    strict: bool = False,
+    example_only: bool = False,
+) -> CheckResult:
+    """Run all dotenv-guard checks and return a structured result."""
+    rules = parse_example(example_path)
+    issues: list[Issue] = []
+
+    for finding in scan_example_secrets(rules):
+        issues.append(
+            Issue(
+                severity="error",
+                code="SECRET_IN_EXAMPLE",
+                key=finding.key,
+                message=(
+                    f"Suspected secret on line {finding.line_number} ({finding.reason}). "
+                    "Replace with a dummy placeholder."
+                ),
+                source=str(example_path),
+            )
+        )
+
+    if not example_only and env_path is not None:
+        env_values = parse_env(env_path)
+        issues.extend(_check_parity(rules, env_values, str(env_path), strict=strict))
+
+    return CheckResult(
+        issues=issues,
+        checked_keys=len(rules),
+        example_path=example_path,
+        env_path=None if example_only else env_path,
+    )
