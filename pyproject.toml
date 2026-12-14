@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25.0"]
 build-backend = "hatchling.build"
 
 [project]
-name = "dotenv-guard"
+name = "envfence"
 version = "0.1.0"
 description = "Validate .env files against .env.example, enforce inline types, and catch accidentally committed secrets."
 readme = "README.md"
@@ -38,6 +38,7 @@ Issues = "https://github.com/how0713/dotenv-guard/issues"
 Changelog = "https://github.com/how0713/dotenv-guard/blob/main/CHANGELOG.md"
 
 [project.scripts]
+envfence = "dotenv_guard.cli:app"
 dotenv-guard = "dotenv_guard.cli:app"
 
 [dependency-groups]

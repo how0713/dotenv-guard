@@ -16,13 +16,13 @@ A lightweight Python CLI and pre-commit hook that validates `.env` files against
 ## Installation
 
 ```bash
-pip install dotenv-guard
+pip install envfence
 ```
 
 Or run directly with `uv`:
 
 ```bash
-uvx dotenv-guard check
+uvx envfence check
 ```
 
 ## Quick Start
