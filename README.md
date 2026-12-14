@@ -11,6 +11,7 @@ A lightweight Python CLI and pre-commit hook that validates `.env` files against
 - **Parity checks**: Catch missing keys, empty required values, and undocumented extra keys between `.env` and `.env.example`.
 - **Inline type rules**: Annotate expected types directly in `.env.example` comments (`# type: int`, `# type: bool`, `# type: url`, `# optional`).
 - **Secret leak protection**: Scan `.env.example` for real API keys, tokens, or high-entropy secrets—never printing raw secret values to logs.
+- **AST-based `init` command**: Scan Python source files for `os.getenv` / `os.environ` references to generate or `--merge` `.env.example` automatically.
 - **CI & pre-commit ready**: Clean terminal tables via `rich`, machine-readable `--json` output, and non-zero exit codes on errors.
 
 ## Installation
@@ -63,6 +64,19 @@ dotenv-guard check --example-only
 
 # Output JSON for CI pipelines
 dotenv-guard check --json
+```
+
+### Generate or Update `.env.example` from Python Code
+
+```bash
+# Preview all os.getenv / os.environ references in your project
+envfence init --dry-run
+
+# Create a new .env.example file
+envfence init
+
+# Append only newly discovered keys without touching existing comments
+envfence init --merge
 ```
 
 ## Pre-commit Integration
