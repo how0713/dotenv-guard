@@ -124,6 +124,18 @@ def _check_parity(
                 )
             )
 
+        if rule.allowed_values and value not in rule.allowed_values:
+            allowed_str = ", ".join(rule.allowed_values)
+            issues.append(
+                Issue(
+                    severity="error",
+                    code="INVALID_ENUM",
+                    key=rule.key,
+                    message=f"Value must be one of: {allowed_str}.",
+                    source=env_source,
+                )
+            )
+
     for extra_key in env_values:
         if extra_key in ignore_keys:
             continue

@@ -12,11 +12,11 @@ A lightweight Python CLI and pre-commit hook that validates `.env` files against
 ## Why dotenv-guard?
 
 - **Parity checks**: Catch missing keys, empty required values, and undocumented extra keys between `.env` and `.env.example`.
-- **Inline type rules**: Annotate expected types directly in `.env.example` comments (`# type: int`, `# type: bool`, `# type: url`, `# optional`).
+- **Inline type & enum rules**: Annotate expected types and allowed values directly in `.env.example` comments (`# type: int`, `# type: bool`, `# type: url`, `# enum: dev,staging,prod`, `# optional`).
 - **Secret leak protection**: Scan `.env.example` for real API keys, tokens, or high-entropy secrets—never printing raw secret values to logs.
-- **AST-based `init` command**: Scan Python source files for `os.getenv` / `os.environ` references to generate or `--merge` `.env.example` automatically.
+- **AST-based `init` command**: Scan Python source files for `os.getenv`, `os.environ`, and `pydantic-settings` (`BaseSettings`) fields to generate or `--merge` `.env.example` automatically.
 - **Safe `diff` & `pyproject.toml` config**: Compare `.env` files without revealing secret values, and configure defaults or `ignore_keys` under `[tool.envfence]`.
-- **CI & pre-commit ready**: Clean terminal tables via `rich`, machine-readable `--json` output, and non-zero exit codes on errors.
+- **CI, SARIF & pre-commit ready**: Clean terminal tables via `rich`, `--json` and `--sarif` (SARIF 2.1.0 for GitHub Code Scanning) output, and non-zero exit codes on errors.
 
 ## Installation
 

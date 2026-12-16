@@ -58,3 +58,29 @@ def test_render_and_merge_preserves_existing_comments(tmp_path: Path) -> None:
     assert "# type: url" in merged
     assert "# Added by envfence init" in merged
     assert "CACHE_TTL=60" in merged
+
+
+def test_scans_pydantic_base_settings_with_prefix(tmp_path: Path) -> None:
+    settings_py = tmp_path / "settings.py"
+    settings_py.write_text(
+        "from typing import ClassVar\n"
+        "from pydantic import Field\n"
+        "from pydantic_settings import BaseSettings, SettingsConfigDict\n\n"
+        "class AppSettings(BaseSettings):\n"
+        "    model_config = SettingsConfigDict(env_prefix='APP_')\n"
+        "    INTERNAL: ClassVar[str] = 'skip'\n"
+        "    database_url: str\n"
+        "    port: int = 8000\n"
+        "    debug: bool = Field(default=False)\n"
+        "    api_token: str = Field(...)\n",
+        encoding="utf-8",
+    )
+
+    found = {item.key: item for item in scan_python_files(tmp_path)}
+    assert set(found) == {"APP_DATABASE_URL", "APP_PORT", "APP_DEBUG", "APP_API_TOKEN"}
+    assert found["APP_DATABASE_URL"].optional is False
+    assert found["APP_API_TOKEN"].optional is False
+    assert found["APP_PORT"].optional is True
+    assert found["APP_PORT"].default_value == "8000"
+    assert found["APP_DEBUG"].optional is True
+    assert found["APP_DEBUG"].default_value == "false"

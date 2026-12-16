@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from rich.console import Console
 from rich.table import Table
 
+from dotenv_guard import __version__
 from dotenv_guard.checker import CheckResult
+
+_SARIF_SCHEMA = "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json"
 
 
 def render_json(result: CheckResult) -> str:
@@ -28,6 +32,55 @@ def render_json(result: CheckResult) -> str:
                 "source": issue.source,
             }
             for issue in result.issues
+        ],
+    }
+    return json.dumps(payload, indent=2)
+
+
+def render_sarif(result: CheckResult) -> str:
+    """Serialize CheckResult to SARIF 2.1.0 JSON for GitHub Code Scanning."""
+    rules_seen: dict[str, dict[str, object]] = {}
+    sarif_results: list[dict[str, object]] = []
+
+    for issue in result.issues:
+        if issue.code not in rules_seen:
+            rules_seen[issue.code] = {
+                "id": issue.code,
+                "name": issue.code,
+                "shortDescription": {"text": f"envfence rule {issue.code}"},
+            }
+
+        artifact_uri = Path(issue.source).as_posix()
+        sarif_results.append(
+            {
+                "ruleId": issue.code,
+                "level": "error" if issue.severity == "error" else "warning",
+                "message": {"text": f"[{issue.key}] {issue.message}"},
+                "locations": [
+                    {
+                        "physicalLocation": {
+                            "artifactLocation": {"uri": artifact_uri},
+                        }
+                    }
+                ],
+            }
+        )
+
+    payload = {
+        "$schema": _SARIF_SCHEMA,
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "envfence",
+                        "version": __version__,
+                        "informationUri": "https://github.com/how0713/dotenv-guard",
+                        "rules": list(rules_seen.values()),
+                    }
+                },
+                "results": sarif_results,
+            }
         ],
     }
     return json.dumps(payload, indent=2)

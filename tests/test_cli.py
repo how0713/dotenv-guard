@@ -158,3 +158,25 @@ def test_check_uses_pyproject_config(tmp_path: Path) -> None:
     payload = json.loads(res.stdout)
     assert payload["errors"] == 1
     assert payload["issues"][0]["key"] == "EXTRA_DEV"
+
+
+def test_sarif_output_and_mutually_exclusive_flags(tmp_path: Path) -> None:
+    example = tmp_path / ".env.example"
+    env = tmp_path / ".env"
+
+    example.write_text("# enum: dev, prod\nAPP_ENV=dev\n", encoding="utf-8")
+    env.write_text("APP_ENV=invalid\n", encoding="utf-8")
+
+    sarif_res = runner.invoke(
+        app, ["check", "--example", str(example), "--env", str(env), "--sarif"]
+    )
+    assert sarif_res.exit_code == 1
+    sarif = json.loads(sarif_res.stdout)
+    assert sarif["version"] == "2.1.0"
+    assert sarif["runs"][0]["tool"]["driver"]["name"] == "envfence"
+    assert sarif["runs"][0]["results"][0]["ruleId"] == "INVALID_ENUM"
+
+    conflict_res = runner.invoke(
+        app, ["check", "--example", str(example), "--env", str(env), "--json", "--sarif"]
+    )
+    assert conflict_res.exit_code == 2

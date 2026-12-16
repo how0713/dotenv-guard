@@ -92,8 +92,115 @@ def _is_environ_get_call(func: ast.AST) -> bool:
     return isinstance(func, ast.Attribute) and func.attr == "get" and _is_environ_expr(func.value)
 
 
+def _is_base_settings_class(node: ast.ClassDef) -> bool:
+    for base in node.bases:
+        if isinstance(base, ast.Name) and base.id == "BaseSettings":
+            return True
+        if isinstance(base, ast.Attribute) and base.attr == "BaseSettings":
+            return True
+    return False
+
+
+def _extract_env_prefix(node: ast.ClassDef) -> str:
+    for stmt in node.body:
+        if (
+            isinstance(stmt, ast.Assign)
+            and any(isinstance(t, ast.Name) and t.id == "model_config" for t in stmt.targets)
+            and isinstance(stmt.value, ast.Call)
+        ):
+            for kw in stmt.value.keywords:
+                if kw.arg == "env_prefix":
+                    prefix = _extract_str_literal(kw.value)
+                    if prefix:
+                        return prefix
+    return ""
+
+
+def _record_finding(
+    acc: dict[str, _Accumulator],
+    key: str,
+    rel_path: str,
+    line_no: int,
+    *,
+    is_optional: bool,
+    default_val: str | None,
+) -> None:
+    if not _ENV_KEY_RE.match(key):
+        return
+    entry = acc.setdefault(key, _Accumulator())
+    loc = f"{rel_path}:{line_no}" if line_no else rel_path
+    if loc not in entry.locations:
+        entry.locations.append(loc)
+    if is_optional:
+        entry.saw_optional = True
+        if entry.default_value is None and default_val is not None:
+            entry.default_value = default_val
+    else:
+        entry.saw_required = True
+
+
+def _scan_base_settings_class(
+    node: ast.ClassDef, rel_path: str, acc: dict[str, _Accumulator]
+) -> None:
+    prefix = _extract_env_prefix(node)
+    for stmt in node.body:
+        if not isinstance(stmt, ast.AnnAssign) or not isinstance(stmt.target, ast.Name):
+            continue
+        field_name = stmt.target.id
+        if field_name.startswith("_") or field_name == "model_config":
+            continue
+
+        # Skip ClassVar annotations
+        ann = stmt.annotation
+        if isinstance(ann, ast.Subscript) and (
+            (isinstance(ann.value, ast.Name) and ann.value.id == "ClassVar")
+            or (isinstance(ann.value, ast.Attribute) and ann.value.attr == "ClassVar")
+        ):
+            continue
+
+        env_key = f"{prefix}{field_name}".upper()
+        is_optional = False
+        default_val: str | None = None
+
+        if stmt.value is not None:
+            if isinstance(stmt.value, ast.Call) and (
+                (isinstance(stmt.value.func, ast.Name) and stmt.value.func.id == "Field")
+                or (isinstance(stmt.value.func, ast.Attribute) and stmt.value.func.attr == "Field")
+            ):
+                if stmt.value.args and not (
+                    isinstance(stmt.value.args[0], ast.Constant)
+                    and stmt.value.args[0].value is Ellipsis
+                ):
+                    is_optional = True
+                    default_val = _extract_default_literal(stmt.value.args[0])
+                else:
+                    for kw in stmt.value.keywords:
+                        if kw.arg == "default" and not (
+                            isinstance(kw.value, ast.Constant) and kw.value.value is Ellipsis
+                        ):
+                            is_optional = True
+                            default_val = _extract_default_literal(kw.value)
+                            break
+            else:
+                is_optional = True
+                default_val = _extract_default_literal(stmt.value)
+
+        _record_finding(
+            acc,
+            env_key,
+            rel_path,
+            getattr(stmt, "lineno", 0),
+            is_optional=is_optional,
+            default_val=default_val,
+        )
+
+
 def _scan_tree(tree: ast.AST, rel_path: str, acc: dict[str, _Accumulator]) -> None:
     for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef) and _is_base_settings_class(node):
+            _scan_base_settings_class(node, rel_path, acc)
+            continue
+
         key: str | None = None
         is_optional = False
         default_val: str | None = None
@@ -127,20 +234,17 @@ def _scan_tree(tree: ast.AST, rel_path: str, acc: dict[str, _Accumulator]) -> No
                 continue
             is_optional = False
 
-        if key is None or not _ENV_KEY_RE.match(key):
+        if key is None:
             continue
 
-        entry = acc.setdefault(key, _Accumulator())
-        loc = f"{rel_path}:{line_no}" if line_no else rel_path
-        if loc not in entry.locations:
-            entry.locations.append(loc)
-
-        if is_optional:
-            entry.saw_optional = True
-            if entry.default_value is None and default_val is not None:
-                entry.default_value = default_val
-        else:
-            entry.saw_required = True
+        _record_finding(
+            acc,
+            key,
+            rel_path,
+            line_no,
+            is_optional=is_optional,
+            default_val=default_val,
+        )
 
 
 def _iter_python_files(root: Path) -> list[Path]:

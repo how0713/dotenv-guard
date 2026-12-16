@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-16
+
+### Added
+- Inline `# enum: val1, val2, ...` validation directive in `.env.example` (`INVALID_ENUM` error code).
+- Static AST support for `pydantic-settings` (`BaseSettings` subclasses, `Field(default=...)`, and `model_config = SettingsConfigDict(env_prefix=...)`) in `envfence init`.
+- SARIF 2.1.0 output (`envfence check --sarif`) for direct integration with GitHub Code Scanning.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

@@ -55,3 +55,19 @@ def test_missing_empty_invalid_type_and_extra_keys(tmp_path: Path) -> None:
     strict_result = run_check(example, env, strict=True)
     strict_codes = {(issue.code, issue.severity, issue.key) for issue in strict_result.issues}
     assert ("EXTRA_KEY", "error", "UNDOCUMENTED") in strict_codes
+
+
+def test_enum_inline_directive(tmp_path: Path) -> None:
+    example = tmp_path / ".env.example"
+    env = tmp_path / ".env"
+
+    example.write_text("# enum: dev, staging, prod\nAPP_ENV=dev\n", encoding="utf-8")
+    env.write_text("APP_ENV=staging\n", encoding="utf-8")
+    ok_res = run_check(example, env)
+    assert not ok_res.has_errors
+
+    env.write_text("APP_ENV=qa\n", encoding="utf-8")
+    bad_res = run_check(example, env)
+    assert bad_res.has_errors
+    assert bad_res.issues[0].code == "INVALID_ENUM"
+    assert "dev, staging, prod" in bad_res.issues[0].message

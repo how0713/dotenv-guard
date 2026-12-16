@@ -14,7 +14,7 @@ from dotenv_guard import __version__
 from dotenv_guard.checker import run_check
 from dotenv_guard.config import load_config
 from dotenv_guard.differ import diff_env_files
-from dotenv_guard.reporter import render_json, render_rich
+from dotenv_guard.reporter import render_json, render_rich, render_sarif
 from dotenv_guard.scanner import merge_example_file, render_example_content, scan_python_files
 
 app = typer.Typer(
@@ -82,9 +82,17 @@ def check(
         bool,
         typer.Option("--json", help="Output report in JSON format."),
     ] = False,
+    as_sarif: Annotated[
+        bool,
+        typer.Option("--sarif", help="Output report in SARIF 2.1.0 format for Code Scanning."),
+    ] = False,
 ) -> None:
     """Validate .env parity, inline types, and scan .env.example for secrets."""
     console = Console()
+    if as_json and as_sarif:
+        console.print("[bold red]ERROR[/bold red] Choose either --json or --sarif, not both.")
+        raise typer.Exit(code=2)
+
     cfg = load_config(config)
 
     resolved_env = env if env is not None else (cfg.env or Path(".env"))
@@ -109,6 +117,8 @@ def check(
 
     if as_json:
         typer.echo(render_json(result))
+    elif as_sarif:
+        typer.echo(render_sarif(result))
     else:
         render_rich(result, console)
 

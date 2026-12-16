@@ -11,6 +11,7 @@ from dotenv import dotenv_values
 _KEY_RE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
 _TYPE_RE = re.compile(r"#\s*type\s*:\s*([A-Za-z]+)", re.IGNORECASE)
 _OPTIONAL_RE = re.compile(r"#\s*optional\b", re.IGNORECASE)
+_ENUM_RE = re.compile(r"#\s*enum\s*:\s*(.+)", re.IGNORECASE)
 
 SUPPORTED_TYPES = frozenset({"str", "int", "float", "bool", "url"})
 
@@ -24,22 +25,25 @@ class EnvRule:
     expected_type: str | None
     optional: bool
     line_number: int
+    allowed_values: tuple[str, ...] = ()
 
 
 def parse_example(path: Path) -> list[EnvRule]:
-    """Parse .env.example with inline comment directives (# type: ..., # optional)."""
+    """Parse .env.example with inline comment directives (# type:, # optional, # enum:)."""
     parsed_values = dotenv_values(path)
     rules: list[EnvRule] = []
     seen: set[str] = set()
 
     pending_type: str | None = None
     pending_optional = False
+    pending_enum: tuple[str, ...] = ()
 
     for line_no, raw_line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
         stripped = raw_line.strip()
         if not stripped:
             pending_type = None
             pending_optional = False
+            pending_enum = ()
             continue
 
         if stripped.startswith("#"):
@@ -50,6 +54,13 @@ def parse_example(path: Path) -> list[EnvRule]:
                     pending_type = candidate
             if _OPTIONAL_RE.search(stripped):
                 pending_optional = True
+            enum_match = _ENUM_RE.search(stripped)
+            if enum_match:
+                items = tuple(
+                    part.strip() for part in enum_match.group(1).split(",") if part.strip()
+                )
+                if items:
+                    pending_enum = items
             continue
 
         key_match = _KEY_RE.match(raw_line)
@@ -64,10 +75,12 @@ def parse_example(path: Path) -> list[EnvRule]:
                         expected_type=pending_type,
                         optional=pending_optional,
                         line_number=line_no,
+                        allowed_values=pending_enum,
                     )
                 )
         pending_type = None
         pending_optional = False
+        pending_enum = ()
 
     return rules
 
