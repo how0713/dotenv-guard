@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-16
+
+### Added
+- `pyproject.toml` configuration support via `[tool.envfence]` (`env`, `example`, `strict`, `ignore_keys`) using Python's built-in `tomllib`.
+- New `envfence diff <left> <right>` command to compare two `.env` files by key status (`only_left`, `only_right`, `changed`, `same`) without ever printing raw secret values, with `--show-same`, `--fail-on-diff`, and `--json`.
+- Expanded secret-leak detection patterns for Anthropic (`sk-ant-`), Stripe live keys (`sk_live_` / `rk_live_`), and Hugging Face (`hf_`) tokens.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

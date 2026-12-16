@@ -10,7 +10,10 @@ from dataclasses import dataclass
 from dotenv_guard.parser import EnvRule
 
 _SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("Anthropic API key pattern", re.compile(r"^sk-ant-[A-Za-z0-9_-]{20,}$")),
     ("OpenAI API key pattern", re.compile(r"^sk-(?:proj-)?[A-Za-z0-9_-]{20,}$")),
+    ("Stripe live secret key pattern", re.compile(r"^(?:sk|rk)_live_[A-Za-z0-9]{16,}$")),
+    ("Hugging Face access token pattern", re.compile(r"^hf_[A-Za-z0-9]{20,}$")),
     ("GitHub token pattern", re.compile(r"^(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}$")),
     ("GitHub fine-grained PAT pattern", re.compile(r"^github_pat_[A-Za-z0-9_]{20,}$")),
     ("AWS access key ID pattern", re.compile(r"^AKIA[0-9A-Z]{16}$")),

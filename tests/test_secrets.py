@@ -39,3 +39,27 @@ def test_detects_token_patterns_without_leaking_value(tmp_path: Path) -> None:
     for issue in result.issues:
         assert fake_openai not in issue.message
         assert fake_gh not in issue.message
+
+
+def test_detects_anthropic_stripe_and_hf_patterns(tmp_path: Path) -> None:
+    fake_ant = "sk-ant-" + "api03-A1b2C3d4E5f6G7h8I9j0K1l2M3n4"
+    fake_stripe = "sk_live_" + "51AbCdEfGhIjKlMnOpQrStUv"
+    fake_hf = "hf_" + "AbCdEfGhIjKlMnOpQrStUvWxYz"
+
+    example = tmp_path / ".env.example"
+    example.write_text(
+        f"ANTHROPIC_API_KEY={fake_ant}\nSTRIPE_SECRET={fake_stripe}\nHF_TOKEN={fake_hf}\n",
+        encoding="utf-8",
+    )
+
+    result = run_check(example, example_only=True)
+    assert result.error_count == 3
+    assert {issue.key for issue in result.issues} == {
+        "ANTHROPIC_API_KEY",
+        "STRIPE_SECRET",
+        "HF_TOKEN",
+    }
+    for issue in result.issues:
+        assert fake_ant not in issue.message
+        assert fake_stripe not in issue.message
+        assert fake_hf not in issue.message

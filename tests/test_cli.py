@@ -101,3 +101,60 @@ def test_init_dry_run_create_and_merge(tmp_path: Path) -> None:
     merged_content = output.read_text(encoding="utf-8")
     assert "API_TOKEN=" in merged_content
     assert "PORT=8000" in merged_content
+
+
+def test_diff_command_masks_values_and_supports_fail_on_diff(tmp_path: Path) -> None:
+    left = tmp_path / ".env"
+    right = tmp_path / ".env.staging"
+
+    secret_val = "super-sensitive-value-999"
+    left.write_text(
+        f"SAME_KEY=1\nCHANGED_KEY={secret_val}\nONLY_LEFT=a\n",
+        encoding="utf-8",
+    )
+    right.write_text(
+        "SAME_KEY=1\nCHANGED_KEY=other-secret-888\nONLY_RIGHT=b\n",
+        encoding="utf-8",
+    )
+
+    res = runner.invoke(app, ["diff", str(left), str(right), "--json"])
+    assert res.exit_code == 0
+    assert secret_val not in res.stdout
+    assert "other-secret-888" not in res.stdout
+
+    payload = json.loads(res.stdout)
+    assert payload["has_differences"] is True
+    assert payload["diff_count"] == 3
+    statuses = {entry["key"]: entry["status"] for entry in payload["entries"]}
+    assert statuses == {
+        "CHANGED_KEY": "changed",
+        "ONLY_LEFT": "only_left",
+        "ONLY_RIGHT": "only_right",
+    }
+
+    fail_res = runner.invoke(app, ["diff", str(left), str(right), "--fail-on-diff"])
+    assert fail_res.exit_code == 1
+    assert secret_val not in fail_res.stdout
+
+
+def test_check_uses_pyproject_config(tmp_path: Path) -> None:
+    example = tmp_path / ".env.example"
+    env = tmp_path / ".env"
+    pyproject = tmp_path / "pyproject.toml"
+
+    example.write_text("PORT=8000\n", encoding="utf-8")
+    env.write_text("PORT=8000\nEXTRA_DEV=1\nIGNORED_VAR=2\n", encoding="utf-8")
+    pyproject.write_text(
+        "[tool.envfence]\n"
+        f'env = "{env.as_posix()}"\n'
+        f'example = "{example.as_posix()}"\n'
+        "strict = true\n"
+        'ignore_keys = ["IGNORED_VAR"]\n',
+        encoding="utf-8",
+    )
+
+    res = runner.invoke(app, ["check", "--config", str(pyproject), "--json"])
+    assert res.exit_code == 1
+    payload = json.loads(res.stdout)
+    assert payload["errors"] == 1
+    assert payload["issues"][0]["key"] == "EXTRA_DEV"

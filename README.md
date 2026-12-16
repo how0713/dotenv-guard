@@ -12,6 +12,7 @@ A lightweight Python CLI and pre-commit hook that validates `.env` files against
 - **Inline type rules**: Annotate expected types directly in `.env.example` comments (`# type: int`, `# type: bool`, `# type: url`, `# optional`).
 - **Secret leak protection**: Scan `.env.example` for real API keys, tokens, or high-entropy secrets—never printing raw secret values to logs.
 - **AST-based `init` command**: Scan Python source files for `os.getenv` / `os.environ` references to generate or `--merge` `.env.example` automatically.
+- **Safe `diff` & `pyproject.toml` config**: Compare `.env` files without revealing secret values, and configure defaults or `ignore_keys` under `[tool.envfence]`.
 - **CI & pre-commit ready**: Clean terminal tables via `rich`, machine-readable `--json` output, and non-zero exit codes on errors.
 
 ## Installation
@@ -77,6 +78,26 @@ envfence init
 
 # Append only newly discovered keys without touching existing comments
 envfence init --merge
+```
+
+### Safely Compare Two `.env` Files
+
+```bash
+# Shows only key differences; never prints raw values
+envfence diff .env .env.staging
+
+# Fail CI if any differences exist
+envfence diff .env .env.example --fail-on-diff --json
+```
+
+### Configuration (`pyproject.toml`)
+
+```toml
+[tool.envfence]
+env = ".env"
+example = ".env.example"
+strict = true
+ignore_keys = ["LOCAL_ONLY_FLAG"]
 ```
 
 ## Pre-commit Integration

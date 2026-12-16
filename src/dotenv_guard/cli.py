@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated
 
@@ -11,6 +12,8 @@ from rich.table import Table
 
 from dotenv_guard import __version__
 from dotenv_guard.checker import run_check
+from dotenv_guard.config import load_config
+from dotenv_guard.differ import diff_env_files
 from dotenv_guard.reporter import render_json, render_rich
 from dotenv_guard.scanner import merge_example_file, render_example_content, scan_python_files
 
@@ -46,20 +49,20 @@ def main(
 @app.command()
 def check(
     env: Annotated[
-        Path,
+        Path | None,
         typer.Option("--env", "-e", help="Path to the .env file to validate."),
-    ] = Path(".env"),
+    ] = None,
     example: Annotated[
-        Path,
+        Path | None,
         typer.Option("--example", "-x", help="Path to the reference .env.example file."),
-    ] = Path(".env.example"),
+    ] = None,
     strict: Annotated[
-        bool,
+        bool | None,
         typer.Option(
-            "--strict",
+            "--strict/--no-strict",
             help="Treat undocumented extra keys in .env as errors instead of warnings.",
         ),
-    ] = False,
+    ] = None,
     example_only: Annotated[
         bool,
         typer.Option(
@@ -67,6 +70,14 @@ def check(
             help="Only audit .env.example for suspected secrets without requiring .env.",
         ),
     ] = False,
+    config: Annotated[
+        Path | None,
+        typer.Option(
+            "--config",
+            "-c",
+            help="Path to pyproject.toml containing [tool.envfence] settings.",
+        ),
+    ] = None,
     as_json: Annotated[
         bool,
         typer.Option("--json", help="Output report in JSON format."),
@@ -74,20 +85,26 @@ def check(
 ) -> None:
     """Validate .env parity, inline types, and scan .env.example for secrets."""
     console = Console()
+    cfg = load_config(config)
 
-    if not example.exists():
-        console.print(f"[bold red]ERROR[/bold red] Example file not found: {example}")
+    resolved_env = env if env is not None else (cfg.env or Path(".env"))
+    resolved_example = example if example is not None else (cfg.example or Path(".env.example"))
+    resolved_strict = strict if strict is not None else bool(cfg.strict)
+
+    if not resolved_example.exists():
+        console.print(f"[bold red]ERROR[/bold red] Example file not found: {resolved_example}")
         raise typer.Exit(code=2)
 
-    if not example_only and not env.exists():
-        console.print(f"[bold red]ERROR[/bold red] Env file not found: {env}")
+    if not example_only and not resolved_env.exists():
+        console.print(f"[bold red]ERROR[/bold red] Env file not found: {resolved_env}")
         raise typer.Exit(code=2)
 
     result = run_check(
-        example_path=example,
-        env_path=None if example_only else env,
-        strict=strict,
+        example_path=resolved_example,
+        env_path=None if example_only else resolved_env,
+        strict=resolved_strict,
         example_only=example_only,
+        ignore_keys=cfg.ignore_keys,
     )
 
     if as_json:
@@ -96,6 +113,80 @@ def check(
         render_rich(result, console)
 
     if result.has_errors:
+        raise typer.Exit(code=1)
+
+
+@app.command()
+def diff(
+    left: Annotated[
+        Path,
+        typer.Argument(help="Left .env file to compare."),
+    ],
+    right: Annotated[
+        Path,
+        typer.Argument(help="Right .env file to compare."),
+    ],
+    show_same: Annotated[
+        bool,
+        typer.Option("--show-same", help="Include keys whose values match in both files."),
+    ] = False,
+    fail_on_diff: Annotated[
+        bool,
+        typer.Option("--fail-on-diff", help="Exit with code 1 if any differences are found."),
+    ] = False,
+    config: Annotated[
+        Path | None,
+        typer.Option(
+            "--config",
+            "-c",
+            help="Path to pyproject.toml containing [tool.envfence] settings.",
+        ),
+    ] = None,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Output diff in JSON format."),
+    ] = False,
+) -> None:
+    """Compare two .env files by key status without ever printing secret values."""
+    console = Console()
+
+    for target in (left, right):
+        if not target.exists():
+            console.print(f"[bold red]ERROR[/bold red] File not found: {target}")
+            raise typer.Exit(code=2)
+
+    cfg = load_config(config)
+    result = diff_env_files(left, right, ignore_keys=cfg.ignore_keys)
+    visible = [e for e in result.entries if show_same or e.status != "same"]
+
+    if as_json:
+        payload = {
+            "left": str(result.left_path),
+            "right": str(result.right_path),
+            "has_differences": result.has_differences,
+            "diff_count": result.diff_count,
+            "entries": [{"key": e.key, "status": e.status} for e in visible],
+        }
+        typer.echo(json.dumps(payload, indent=2))
+    elif not visible:
+        console.print(
+            f"[bold green]IDENTICAL[/bold green] No key differences between {left} and {right}."
+        )
+    else:
+        table = Table(title=f"envfence diff: {left} vs {right}")
+        table.add_column("Key", style="cyan", no_wrap=True)
+        table.add_column("Status", no_wrap=True)
+        status_labels = {
+            "only_left": f"[yellow]ONLY IN {left.name}[/yellow]",
+            "only_right": f"[blue]ONLY IN {right.name}[/blue]",
+            "changed": "[magenta]VALUE DIFFERS (masked)[/magenta]",
+            "same": "[green]SAME[/green]",
+        }
+        for entry in visible:
+            table.add_row(entry.key, status_labels[entry.status])
+        console.print(table)
+
+    if fail_on_diff and result.has_differences:
         raise typer.Exit(code=1)
 
 

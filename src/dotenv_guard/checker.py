@@ -76,11 +76,14 @@ def _check_parity(
     env_values: dict[str, str | None],
     env_source: str,
     strict: bool,
+    ignore_keys: frozenset[str],
 ) -> list[Issue]:
     issues: list[Issue] = []
     rule_keys = {rule.key for rule in rules}
 
     for rule in rules:
+        if rule.key in ignore_keys:
+            continue
         if rule.key not in env_values:
             if not rule.optional:
                 issues.append(
@@ -122,6 +125,8 @@ def _check_parity(
             )
 
     for extra_key in env_values:
+        if extra_key in ignore_keys:
+            continue
         if extra_key not in rule_keys:
             issues.append(
                 Issue(
@@ -142,12 +147,16 @@ def run_check(
     *,
     strict: bool = False,
     example_only: bool = False,
+    ignore_keys: frozenset[str] | set[str] | None = None,
 ) -> CheckResult:
     """Run all dotenv-guard checks and return a structured result."""
+    ignored = frozenset(ignore_keys) if ignore_keys else frozenset()
     rules = parse_example(example_path)
     issues: list[Issue] = []
 
     for finding in scan_example_secrets(rules):
+        if finding.key in ignored:
+            continue
         issues.append(
             Issue(
                 severity="error",
@@ -163,7 +172,9 @@ def run_check(
 
     if not example_only and env_path is not None:
         env_values = parse_env(env_path)
-        issues.extend(_check_parity(rules, env_values, str(env_path), strict=strict))
+        issues.extend(
+            _check_parity(rules, env_values, str(env_path), strict=strict, ignore_keys=ignored)
+        )
 
     return CheckResult(
         issues=issues,
