@@ -1,6 +1,9 @@
-# dotenv-guard
+# envfence (dotenv-guard)
 
 [![CI](https://github.com/how0713/dotenv-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/how0713/dotenv-guard/actions/workflows/ci.yml)
+[![Security](https://github.com/how0713/dotenv-guard/actions/workflows/security.yml/badge.svg)](https://github.com/how0713/dotenv-guard/actions/workflows/security.yml)
+[![PyPI version](https://img.shields.io/pypi/v/envfence.svg)](https://pypi.org/project/envfence/)
+[![PyPI downloads](https://img.shields.io/pypi/dm/envfence.svg)](https://pypi.org/project/envfence/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 
@@ -107,9 +110,21 @@ Add this to your `.pre-commit-config.yaml` to prevent real secrets from being co
 ```yaml
 repos:
   - repo: https://github.com/how0713/dotenv-guard
-    rev: v0.1.0
+    rev: v0.3.0
     hooks:
       - id: dotenv-guard
+```
+
+## GitHub Action Integration
+
+Run `envfence` automatically in any repository's CI workflow:
+
+```yaml
+- name: Audit .env.example for leaked secrets
+  uses: how0713/dotenv-guard@v0.3.0
+  with:
+    example: .env.example
+    example-only: "true"
 ```
 
 ## Development

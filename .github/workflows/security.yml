@@ -1,0 +1,37 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security-audit:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.13
+        run: uv python install 3.13
+
+      - name: Sync project dependencies
+        run: uv sync --python 3.13
+
+      - name: Run Bandit static security scan
+        run: uvx bandit -r src/dotenv_guard -ll
+
+      - name: Run pip-audit dependency vulnerability scan
+        run: uv export --no-hashes --no-dev -o requirements-audit.txt && uvx pip-audit -r requirements-audit.txt
