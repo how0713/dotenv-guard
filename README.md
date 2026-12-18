@@ -49,26 +49,27 @@ DEBUG=false
 SENTRY_DSN=
 ```
 
-Run `dotenv-guard check` in your project root:
+Run `envfence check` in your project root:
 
 ```bash
-dotenv-guard check
+envfence check
 ```
 
 ### Common Options
 
 ```bash
 # Custom file paths
-dotenv-guard check --env .env.local --example .env.example
+envfence check --env .env.local --example .env.example
 
 # Treat undocumented extra keys in .env as errors
-dotenv-guard check --strict
+envfence check --strict
 
 # Only audit .env.example for leaked secrets (ideal for CI where .env is gitignored)
-dotenv-guard check --example-only
+envfence check --example-only
 
-# Output JSON for CI pipelines
-dotenv-guard check --json
+# Output JSON or SARIF 2.1.0 for CI / GitHub Code Scanning
+envfence check --json
+envfence check --sarif > envfence.sarif
 ```
 
 ### Generate or Update `.env.example` from Python Code
@@ -121,7 +122,7 @@ Add this to your `.pre-commit-config.yaml` to prevent real secrets from being co
 ```yaml
 repos:
   - repo: https://github.com/how0713/dotenv-guard
-    rev: v0.3.0
+    rev: v0.5.1
     hooks:
       - id: dotenv-guard
 ```
@@ -132,10 +133,12 @@ Run `envfence` automatically in any repository's CI workflow:
 
 ```yaml
 - name: Audit .env.example for leaked secrets
-  uses: how0713/dotenv-guard@v0.3.0
+  uses: how0713/dotenv-guard@v0.5.1
   with:
     example: .env.example
     example-only: "true"
+    run-doctor: "true"
+    sarif-file: envfence.sarif
 ```
 
 ## Development
