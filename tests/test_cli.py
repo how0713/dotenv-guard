@@ -180,3 +180,15 @@ def test_sarif_output_and_mutually_exclusive_flags(tmp_path: Path) -> None:
         app, ["check", "--example", str(example), "--env", str(env), "--json", "--sarif"]
     )
     assert conflict_res.exit_code == 2
+
+
+def test_doctor_cli_json_and_exit_codes(tmp_path: Path) -> None:
+    (tmp_path / ".gitignore").write_text(".env\n", encoding="utf-8")
+    (tmp_path / ".env").write_text("PORT=8000\n", encoding="utf-8")
+    (tmp_path / ".env.example").write_text("PORT=8000\n", encoding="utf-8")
+
+    ok_res = runner.invoke(app, ["doctor", "--path", str(tmp_path), "--json"])
+    assert ok_res.exit_code == 0
+    payload = json.loads(ok_res.stdout)
+    assert payload["ok"] is True
+    assert payload["errors"] == 0

@@ -14,6 +14,7 @@ from dotenv_guard import __version__
 from dotenv_guard.checker import run_check
 from dotenv_guard.config import load_config
 from dotenv_guard.differ import diff_env_files
+from dotenv_guard.doctor import run_doctor
 from dotenv_guard.reporter import render_json, render_rich, render_sarif
 from dotenv_guard.scanner import merge_example_file, render_example_content, scan_python_files
 
@@ -283,3 +284,65 @@ def init(
 
     output.write_text(render_example_content(discovered), encoding="utf-8")
     console.print(f"[bold green]CREATED[/bold green] Wrote {len(discovered)} key(s) to {output}.")
+
+
+@app.command()
+def doctor(
+    path: Annotated[
+        Path,
+        typer.Option("--path", "-p", help="Project root directory to inspect."),
+    ] = Path("."),
+    env: Annotated[
+        Path | None,
+        typer.Option("--env", "-e", help="Path to the .env file (default: <path>/.env)."),
+    ] = None,
+    example: Annotated[
+        Path | None,
+        typer.Option(
+            "--example", "-x", help="Path to the .env.example file (default: <path>/.env.example)."
+        ),
+    ] = None,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Output diagnostics in JSON format."),
+    ] = False,
+) -> None:
+    """Run repository hygiene checks (.gitignore, Git tracking, and duplicate keys)."""
+    console = Console()
+    if not path.exists() or not path.is_dir():
+        console.print(f"[bold red]ERROR[/bold red] Directory not found: {path}")
+        raise typer.Exit(code=2)
+
+    resolved_env = env if env is not None else path / ".env"
+    resolved_example = example if example is not None else path / ".env.example"
+
+    result = run_doctor(path, resolved_env, resolved_example)
+
+    if as_json:
+        payload = {
+            "ok": not result.has_errors,
+            "root": str(result.root),
+            "errors": result.error_count,
+            "warnings": result.warning_count,
+            "findings": [
+                {"severity": f.severity, "check": f.check, "message": f.message}
+                for f in result.findings
+            ],
+        }
+        typer.echo(json.dumps(payload, indent=2))
+    else:
+        table = Table(title="envfence doctor")
+        table.add_column("Status", style="bold", no_wrap=True)
+        table.add_column("Check", style="cyan", no_wrap=True)
+        table.add_column("Message")
+        labels = {
+            "ok": "[green]PASS[/green]",
+            "warning": "[yellow]WARN[/yellow]",
+            "error": "[red]FAIL[/red]",
+        }
+        for finding in result.findings:
+            table.add_row(labels[finding.severity], finding.check, finding.message)
+        console.print(table)
+
+    if result.has_errors:
+        raise typer.Exit(code=1)

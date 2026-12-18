@@ -94,7 +94,7 @@ def render_rich(result: CheckResult, console: Console) -> None:
         )
         return
 
-    table = Table(title="dotenv-guard report", show_lines=False)
+    table = Table(title="envfence report", show_lines=False)
     table.add_column("Severity", style="bold", no_wrap=True)
     table.add_column("Code", no_wrap=True)
     table.add_column("Key", style="cyan", no_wrap=True)

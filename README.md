@@ -16,6 +16,7 @@ A lightweight Python CLI and pre-commit hook that validates `.env` files against
 - **Secret leak protection**: Scan `.env.example` for real API keys, tokens, or high-entropy secrets—never printing raw secret values to logs.
 - **AST-based `init` command**: Scan Python source files for `os.getenv`, `os.environ`, and `pydantic-settings` (`BaseSettings`) fields to generate or `--merge` `.env.example` automatically.
 - **Safe `diff` & `pyproject.toml` config**: Compare `.env` files without revealing secret values, and configure defaults or `ignore_keys` under `[tool.envfence]`.
+- **Repository hygiene (`doctor`)**: Check whether `.gitignore` covers `.env`, catch `.env` files tracked by Git, and detect duplicate keys with `envfence doctor`.
 - **CI, SARIF & pre-commit ready**: Clean terminal tables via `rich`, `--json` and `--sarif` (SARIF 2.1.0 for GitHub Code Scanning) output, and non-zero exit codes on errors.
 
 ## Installation
@@ -91,6 +92,16 @@ envfence diff .env .env.staging
 
 # Fail CI if any differences exist
 envfence diff .env .env.example --fail-on-diff --json
+```
+
+### Run Repository Hygiene Checks (`doctor`)
+
+```bash
+# Check .gitignore coverage, Git-tracked .env files, and duplicate keys
+envfence doctor
+
+# Machine-readable JSON output for CI
+envfence doctor --json
 ```
 
 ### Configuration (`pyproject.toml`)
