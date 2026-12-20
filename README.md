@@ -148,7 +148,7 @@ Add this to your `.pre-commit-config.yaml` to prevent real secrets from being co
 ```yaml
 repos:
   - repo: https://github.com/how0713/dotenv-guard
-    rev: v0.5.1
+    rev: v0.5.2
     hooks:
       - id: dotenv-guard
 ```
@@ -159,7 +159,7 @@ Run `envfence` automatically in any repository's CI workflow:
 
 ```yaml
 - name: Audit .env.example for leaked secrets
-  uses: how0713/dotenv-guard@v0.5.1
+  uses: how0713/dotenv-guard@v0.5.2
   with:
     example: .env.example
     example-only: "true"
