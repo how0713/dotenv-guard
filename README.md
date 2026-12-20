@@ -19,6 +19,32 @@ A lightweight Python CLI and pre-commit hook that validates `.env` files against
 - **Repository hygiene (`doctor`)**: Check whether `.gitignore` covers `.env`, catch `.env` files tracked by Git, and detect duplicate keys with `envfence doctor`.
 - **CI, SARIF & pre-commit ready**: Clean terminal tables via `rich`, `--json` and `--sarif` (SARIF 2.1.0 for GitHub Code Scanning) output, and non-zero exit codes on errors.
 
+## Commands at a Glance
+
+| Command | Purpose |
+| :--- | :--- |
+| `envfence check` | Validate `.env` parity, inline `# type:` / `# enum:` rules, and scan `.env.example` for leaked secrets (`--json`, `--sarif`, `--strict`, `--example-only`) |
+| `envfence init` | Statically scan Python `os.getenv`, `os.environ`, and `pydantic-settings` (`BaseSettings`) fields to generate or `--merge` `.env.example` |
+| `envfence diff <left> <right>` | Compare two `.env` files by key status while masking all secret values |
+| `envfence doctor` | Audit `.gitignore` coverage, detect Git-tracked `.env` files, and catch duplicate keys |
+
+### Sample Terminal Output
+
+```text
+                                 envfence report
+┏━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Severity ┃ Code              ┃ Key            ┃ Message                                ┃
+┡━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ ERROR    │ SECRET_IN_EXAMPLE │ OPENAI_API_KEY │ Suspected secret on line 8 (OpenAI API │
+│          │                   │                │ key pattern). Replace with a dummy...  │
+│ ERROR    │ INVALID_ENUM      │ APP_ENV        │ Value must be one of: dev, staging,    │
+│          │                   │                │ prod.                                  │
+│ WARN     │ EXTRA_KEY         │ DEBUG_LOCAL    │ Key exists in env file but is not      │
+│          │                   │                │ documented in example file.            │
+└──────────┴───────────────────┴────────────────┴────────────────────────────────────────┘
+FAIL Checked 5 key(s): 2 error(s), 1 warning(s).
+```
+
 ## Installation
 
 ```bash
@@ -140,6 +166,13 @@ Run `envfence` automatically in any repository's CI workflow:
     run-doctor: "true"
     sarif-file: envfence.sarif
 ```
+
+## Examples
+
+Ready-to-copy templates are included in [`examples/`](examples/):
+
+- [FastAPI + `pydantic-settings`](examples/fastapi-pydantic/) — static `BaseSettings` scanning (`envfence init`) + inline `# type:` / `# enum:` rules.
+- [GitHub Code Scanning (SARIF 2.1.0)](examples/github-code-scanning/envfence-sarif.yml) — upload `envfence` findings directly into GitHub's **Security → Code Scanning** tab.
 
 ## Development
 

@@ -1,0 +1,40 @@
+# Copy this file to `.github/workflows/envfence-sarif.yml` in your repository
+# to surface `.env.example` secret leaks directly in GitHub's Security -> Code Scanning tab.
+
+name: Env Security Scan (SARIF)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  envfence-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run envfence and export SARIF 2.1.0 report
+        id: envfence
+        continue-on-error: true
+        uses: how0713/dotenv-guard@v0.5.1
+        with:
+          example: .env.example
+          example-only: "true"
+          run-doctor: "true"
+          sarif-file: envfence.sarif
+
+      - name: Upload SARIF report to GitHub Code Scanning
+        if: always() && hashFiles('envfence.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: envfence.sarif
+
+      - name: Fail job if envfence reported errors
+        if: steps.envfence.outcome == 'failure'
+        run: exit 1

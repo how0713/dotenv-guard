@@ -5,14 +5,28 @@ build-backend = "hatchling.build"
 [project]
 name = "envfence"
 version = "0.5.1"
-description = "Validate .env files against .env.example, enforce inline types, and catch accidentally committed secrets."
+description = "Validate .env files against .env.example, enforce inline types & enums, scan Python/pydantic-settings AST, and catch accidentally committed secrets."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 authors = [
     { name = "how0713", email = "how0713@gmail.com" },
 ]
-keywords = ["dotenv", "env", "cli", "linter", "security", "pre-commit", "validation"]
+keywords = [
+    "dotenv",
+    "dotenv-linter",
+    "env",
+    "env-validation",
+    "cli",
+    "linter",
+    "security",
+    "secret-scanner",
+    "sarif",
+    "pre-commit",
+    "github-action",
+    "pydantic-settings",
+    "validation",
+]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
