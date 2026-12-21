@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
 
 from dotenv_guard.parser import EnvRule, parse_env, parse_example
-from dotenv_guard.secrets import scan_example_secrets
+from dotenv_guard.secrets import detect_placeholder_value, scan_example_secrets
 
 Severity = Literal["error", "warning"]
 
 _TRUE_FALSE_VALUES = frozenset({"true", "false", "1", "0", "yes", "no", "on", "off"})
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +70,14 @@ def _validate_type(value: str, expected_type: str) -> bool:
     if expected_type == "url":
         parsed = urlparse(value.strip())
         return bool(parsed.scheme and parsed.netloc)
+    if expected_type == "port":
+        try:
+            port = int(value)
+            return 1 <= port <= 65535
+        except ValueError:
+            return False
+    if expected_type == "email":
+        return bool(_EMAIL_RE.match(value.strip()))
     return True
 
 
@@ -132,6 +142,45 @@ def _check_parity(
                     code="INVALID_ENUM",
                     key=rule.key,
                     message=f"Value must be one of: {allowed_str}.",
+                    source=env_source,
+                )
+            )
+
+        if rule.regex_pattern:
+            try:
+                compiled = re.compile(rule.regex_pattern)
+            except re.error as exc:
+                issues.append(
+                    Issue(
+                        severity="error",
+                        code="INVALID_REGEX_RULE",
+                        key=rule.key,
+                        message=f"Invalid regex rule in example file: {exc}.",
+                        source=env_source,
+                    )
+                )
+            else:
+                if not compiled.search(value):
+                    issues.append(
+                        Issue(
+                            severity="error",
+                            code="INVALID_REGEX",
+                            key=rule.key,
+                            message=f"Value does not match regex pattern: {rule.regex_pattern}.",
+                            source=env_source,
+                        )
+                    )
+
+        placeholder_reason = detect_placeholder_value(rule.key, value, rule.default_value)
+        if placeholder_reason is not None:
+            issues.append(
+                Issue(
+                    severity="error" if strict else "warning",
+                    code="PLACEHOLDER_VALUE",
+                    key=rule.key,
+                    message=(
+                        f"{placeholder_reason}. Replace with a real environment-specific value."
+                    ),
                     source=env_source,
                 )
             )

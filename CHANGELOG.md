@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-21
+
+### Added
+- Inline `# type: port` (integers `1`–`65535`) and `# type: email` validation types in `.env.example`.
+- Inline `# regex: <pattern>` validation directive (`INVALID_REGEX` error code, plus safe `INVALID_REGEX_RULE` reporting for malformed patterns).
+- Placeholder detection in `envfence check` (`PLACEHOLDER_VALUE`): flags unreplaced markers (`changeme`, `your_`, `<...>`, `replace_me`, `xxxx`, etc.) and sensitive keys reusing non-empty `.env.example` defaults, while skipping local development defaults (`localhost`, `127.0.0.1`, `sk_test_`). Reported as a warning by default and upgraded to an error under `--strict`.
+
+### Changed
+- Updated pre-commit, GitHub Action, and example workflow references to `v0.6.0`.
+
 ## [0.5.2] - 2026-12-20
 
 ### Added

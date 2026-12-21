@@ -192,3 +192,29 @@ def test_doctor_cli_json_and_exit_codes(tmp_path: Path) -> None:
     payload = json.loads(ok_res.stdout)
     assert payload["ok"] is True
     assert payload["errors"] == 0
+
+
+def test_placeholder_value_in_json_and_sarif_without_leaking_value(tmp_path: Path) -> None:
+    example = tmp_path / ".env.example"
+    env = tmp_path / ".env"
+
+    example.write_text("API_SECRET=default-secret-123\n", encoding="utf-8")
+    env.write_text("API_SECRET=default-secret-123\n", encoding="utf-8")
+
+    json_res = runner.invoke(
+        app, ["check", "--example", str(example), "--env", str(env), "--json"]
+    )
+    assert json_res.exit_code == 0
+    assert "default-secret-123" not in json_res.stdout
+    payload = json.loads(json_res.stdout)
+    assert payload["warnings"] == 1
+    assert payload["issues"][0]["code"] == "PLACEHOLDER_VALUE"
+
+    sarif_res = runner.invoke(
+        app, ["check", "--example", str(example), "--env", str(env), "--strict", "--sarif"]
+    )
+    assert sarif_res.exit_code == 1
+    assert "default-secret-123" not in sarif_res.stdout
+    sarif = json.loads(sarif_res.stdout)
+    assert sarif["runs"][0]["results"][0]["ruleId"] == "PLACEHOLDER_VALUE"
+    assert sarif["runs"][0]["results"][0]["level"] == "error"

@@ -12,8 +12,8 @@ A lightweight Python CLI and pre-commit hook that validates `.env` files against
 ## Why dotenv-guard?
 
 - **Parity checks**: Catch missing keys, empty required values, and undocumented extra keys between `.env` and `.env.example`.
-- **Inline type & enum rules**: Annotate expected types and allowed values directly in `.env.example` comments (`# type: int`, `# type: bool`, `# type: url`, `# enum: dev,staging,prod`, `# optional`).
-- **Secret leak protection**: Scan `.env.example` for real API keys, tokens, or high-entropy secrets—never printing raw secret values to logs.
+- **Inline type, enum & regex rules**: Annotate expected types and formats directly in `.env.example` comments (`# type: int`, `# type: bool`, `# type: url`, `# type: port`, `# type: email`, `# enum: dev,staging,prod`, `# regex: ^v[0-9]+`, `# optional`).
+- **Secret leak & placeholder protection**: Scan `.env.example` for real API keys, tokens, or high-entropy secrets, and warn (or fail under `--strict`) when `.env` still uses unreplaced placeholders or example defaults—never printing raw secret values to logs.
 - **AST-based `init` command**: Scan Python source files for `os.getenv`, `os.environ`, and `pydantic-settings` (`BaseSettings`) fields to generate or `--merge` `.env.example` automatically.
 - **Safe `diff` & `pyproject.toml` config**: Compare `.env` files without revealing secret values, and configure defaults or `ignore_keys` under `[tool.envfence]`.
 - **Repository hygiene (`doctor`)**: Check whether `.gitignore` covers `.env`, catch `.env` files tracked by Git, and detect duplicate keys with `envfence doctor`.
@@ -23,7 +23,7 @@ A lightweight Python CLI and pre-commit hook that validates `.env` files against
 
 | Command | Purpose |
 | :--- | :--- |
-| `envfence check` | Validate `.env` parity, inline `# type:` / `# enum:` rules, and scan `.env.example` for leaked secrets (`--json`, `--sarif`, `--strict`, `--example-only`) |
+| `envfence check` | Validate `.env` parity, inline `# type:` / `# enum:` / `# regex:` rules, placeholder values, and scan `.env.example` for leaked secrets (`--json`, `--sarif`, `--strict`, `--example-only`) |
 | `envfence init` | Statically scan Python `os.getenv`, `os.environ`, and `pydantic-settings` (`BaseSettings`) fields to generate or `--merge` `.env.example` |
 | `envfence diff <left> <right>` | Compare two `.env` files by key status while masking all secret values |
 | `envfence doctor` | Audit `.gitignore` coverage, detect Git-tracked `.env` files, and catch duplicate keys |
@@ -148,7 +148,7 @@ Add this to your `.pre-commit-config.yaml` to prevent real secrets from being co
 ```yaml
 repos:
   - repo: https://github.com/how0713/dotenv-guard
-    rev: v0.5.2
+    rev: v0.6.0
     hooks:
       - id: dotenv-guard
 ```
@@ -159,7 +159,7 @@ Run `envfence` automatically in any repository's CI workflow:
 
 ```yaml
 - name: Audit .env.example for leaked secrets
-  uses: how0713/dotenv-guard@v0.5.2
+  uses: how0713/dotenv-guard@v0.6.0
   with:
     example: .env.example
     example-only: "true"

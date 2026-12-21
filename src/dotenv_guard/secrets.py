@@ -38,6 +38,23 @@ _PLACEHOLDER_MARKERS = (
     "xxxx",
 )
 
+_ENV_PLACEHOLDER_MARKERS = (
+    "changeme",
+    "change_me",
+    "your_",
+    "your-",
+    "replace_me",
+    "replace-me",
+    "placeholder",
+    "xxxx",
+)
+
+_LOCAL_SAFE_MARKERS = (
+    "localhost",
+    "127.0.0.1",
+    "sk_test_",
+)
+
 _SENSITIVE_KEY_HINTS = ("SECRET", "TOKEN", "KEY", "PASSWORD", "PASSWD", "CREDENTIAL", "AUTH")
 
 
@@ -104,3 +121,35 @@ def scan_example_secrets(rules: list[EnvRule]) -> list[SecretFinding]:
             )
 
     return findings
+
+
+def detect_placeholder_value(
+    key: str,
+    value: str,
+    example_default: str | None = None,
+) -> str | None:
+    """Detect unreplaced placeholder values in a .env file without returning the raw value."""
+    stripped = value.strip()
+    lowered = stripped.lower()
+    if not lowered:
+        return None
+
+    if any(safe in lowered for safe in _LOCAL_SAFE_MARKERS):
+        return None
+
+    if lowered.startswith("<") and lowered.endswith(">") and len(lowered) > 2:
+        return "Value looks like an unreplaced angle-bracket placeholder"
+
+    if any(marker in lowered for marker in _ENV_PLACEHOLDER_MARKERS):
+        return "Value looks like an unreplaced placeholder"
+
+    is_sensitive_key = any(hint in key.upper() for hint in _SENSITIVE_KEY_HINTS)
+    if (
+        is_sensitive_key
+        and example_default is not None
+        and example_default.strip()
+        and stripped == example_default.strip()
+    ):
+        return "Sensitive key reuses the non-empty default value from the example file"
+
+    return None
