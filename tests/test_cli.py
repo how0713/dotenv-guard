@@ -201,9 +201,7 @@ def test_placeholder_value_in_json_and_sarif_without_leaking_value(tmp_path: Pat
     example.write_text("API_SECRET=default-secret-123\n", encoding="utf-8")
     env.write_text("API_SECRET=default-secret-123\n", encoding="utf-8")
 
-    json_res = runner.invoke(
-        app, ["check", "--example", str(example), "--env", str(env), "--json"]
-    )
+    json_res = runner.invoke(app, ["check", "--example", str(example), "--env", str(env), "--json"])
     assert json_res.exit_code == 0
     assert "default-secret-123" not in json_res.stdout
     payload = json.loads(json_res.stdout)

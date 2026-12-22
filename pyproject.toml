@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "envfence"
-version = "0.6.0"
+version = "0.6.1"
 description = "Validate .env files against .env.example, enforce inline types & enums, scan Python/pydantic-settings AST, and catch accidentally committed secrets."
 readme = "README.md"
 license = "MIT"

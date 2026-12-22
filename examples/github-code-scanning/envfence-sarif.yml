@@ -22,7 +22,7 @@ jobs:
       - name: Run envfence and export SARIF 2.1.0 report
         id: envfence
         continue-on-error: true
-        uses: how0713/dotenv-guard@v0.6.0
+        uses: how0713/dotenv-guard@v0.6.1
         with:
           example: .env.example
           example-only: "true"

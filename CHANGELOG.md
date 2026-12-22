@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-23
+
+### Fixed
+- Reformatted `tests/test_cli.py` to satisfy `ruff format --check .` and restore green CI status on `main`.
+
+### Changed
+- Updated pre-commit, GitHub Action, and example workflow references to `v0.6.1`.
+
 ## [0.6.0] - 2026-12-21
 
 ### Added
